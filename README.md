@@ -36,4 +36,10 @@ KC_THREADS=8 ./build/native/shot.exe .cache/scene.bin docs out.png 0 0 0 0.05
 
 ## Credits
 
+Car: ["Toyota Land Cruiser"](https://sketchfab.com/3d-models/toyota-land-cruiser-91b5815c64eb43b0a88f6fdb9df774e4)
+by [Renafox](https://sketchfab.com/kryik1023), licensed under
+[CC BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (non-commercial). Converted with
+`tools/car_convert.mjs` (scene/models/landcruiser.js, docs/assets/landcruiser.jpg).
+
+
 Sky clouds: [kloppenheim_06_puresky](https://polyhaven.com/a/kloppenheim_06_puresky), Poly Haven (CC0).

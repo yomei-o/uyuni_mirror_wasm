@@ -3,6 +3,7 @@
 // Node (baking the GI volume).
 import * as THREE from 'three'
 import { buildSalt } from '../scene/salt.js'
+import { buildCar } from '../scene/car.js'
 
 // The pose everything is exported (and lit) in.
 export const REST_T = 0
@@ -23,6 +24,16 @@ export async function buildWorld(step = async () => {}) {
   const scene = new THREE.Scene()
   scene.add(buildSalt())
   await step('salt')
+  // the 4WD as in the photo: a dozen metres out, seen from its rear quarter
+  scene.add(buildCar({ x: 0.5, z: -13, yaw: 2.55 }))
+  await step('car')
+  // wait for its texture (polled: three's loader is async in the page and in Node)
+  for (let i = 0; i < 1000; i++) {
+    let n = 0
+    scene.traverse(o => { if (o.material?.map && !(o.material.map.image?.width > 0)) n++ })
+    if (!n) break
+    await new Promise(r => setTimeout(r, 30))
+  }
   scene.updateMatrixWorld(true)
   const animate = () => { scene.updateMatrixWorld(true) }
   return { scene, animate }
