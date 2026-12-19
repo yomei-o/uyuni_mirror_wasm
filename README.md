@@ -17,7 +17,8 @@ with these changes for the salt flat:
   mostly mirror at low angles, the salt showing through when looking down.
 - **Sky** (`bake/sky.mjs`): the atmosphere's brightness with a high-altitude blue gradient
   for its hue (single scattering alone turns the horizon ochre), clouds from the Poly Haven
-  panorama. Bake with `SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`.
+  panorama. Bake with `SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`; the sunset (`?tod=eve`, T key) with `EVE=1 SUN=-0.75,0.02,-0.66 node sky.mjs atmos ../docs/sky_eve.bin`.
+- **Grade** (`post`): saturation and an S-curve after AgX, so the flat reads vivid like a photo.
 - **Scene** (`scene/salt.js`): the water disc (30 km) and rocky mountains on the horizon
   (polar heightfields with ridged noise): a craggy peak ~9 km out, Tunupa to the north, low
   ranges all round.

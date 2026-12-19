@@ -58,9 +58,9 @@ class WasmSink {
 
 async function boot() {
   progress(1, 'WASM と光のデータを読み込み中')
-  // Time of day: ?tod=day loads the midday sky and its GI (the sun comes with the sky).
-  const day = params.get('tod') === 'day'
-  const [M, sky, gi] = await Promise.all([createKC(), fetchBytes(day ? 'sky_day.bin' : 'sky.bin'), fetchBytes(day ? 'gi_day.bin' : 'gi.bin')])
+  // Time of day: ?tod=eve loads the sunset sky and its GI (the sun comes with the sky).
+  const eve = params.get('tod') === 'eve'
+  const [M, sky, gi] = await Promise.all([createKC(), fetchBytes(eve ? 'sky_eve.bin' : 'sky.bin'), fetchBytes(eve ? 'gi_eve.bin' : 'gi.bin')])
   M_ = M
   M._kc_threads(KC_THREADS)
   for (const [name, data, fn] of [['sky', sky, '_kc_sky'], ['gi', gi, '_kc_probes']]) {
@@ -133,11 +133,11 @@ function run(M, animate, movers, anim) {
   addEventListener('blur', () => { for (const k of Object.values(KEYS)) M._kc_key(k, 0) })
   $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull() })
   // The light is baked into the vertices at load, so switching reloads with the other sky.
-  const day = params.get('tod') === 'day'
-  $('tod').textContent = day ? '夕方にする (T)' : '昼にする (T)'
+  const eve = params.get('tod') === 'eve'
+  $('tod').textContent = eve ? '昼にする (T)' : '夕方にする (T)'
   function switchTimeOfDay() {
     const q = new URLSearchParams(location.search)
-    if (day) q.delete('tod'); else q.set('tod', 'day')
+    if (eve) q.delete('tod'); else q.set('tod', 'eve')
     const s = q.toString()
     location.search = s ? '?' + s : ''
   }

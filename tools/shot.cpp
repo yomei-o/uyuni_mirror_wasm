@@ -34,9 +34,9 @@ int main(int argc,char** argv) {
     printf("%6.2fs %s\n",s,what);fflush(stdout);
   };
   kc::Scene scene;
-  auto sk=readFile(docs+(getenv("KC_DAY")?"/sky_day.bin":"/sky.bin"));
+  auto sk=readFile(docs+(getenv("KC_EVE")?"/sky_eve.bin":"/sky.bin"));
   if(!kc::loadSky(sk.data(),sk.size(),scene.sky)){fprintf(stderr,"sky.bin?\n");return 1;}
-  auto gi=readFile(docs+(getenv("KC_DAY")?"/gi_day.bin":"/gi.bin"));
+  auto gi=readFile(docs+(getenv("KC_EVE")?"/gi_eve.bin":"/gi.bin"));
   if(getenv("KC_NOGI")||!kc::loadProbes(gi.data(),gi.size(),scene.probes))printf("no GI probes: sky ambient only\n");
   if(getenv("KC_GIS"))scene.light.giStrength=(float)atof(getenv("KC_GIS"));
   std::vector<uint8_t> data=readFile(argv[1]);

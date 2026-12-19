@@ -192,7 +192,8 @@ struct Post {
   float bloom=.22f,shafts=1;
   float sharpen=.6f;   // contrast-adaptive sharpening (0 = off)
   bool autoExposure=true;
-  float bias=.35f;   // the salt flat is a bright scene: expose like a photo of it
+  float bias=.1f;
+  float saturation=1.45f,contrast=.45f;   // final grade (vivid, like a photo of the salt flat)
 };
 
 struct Frame {

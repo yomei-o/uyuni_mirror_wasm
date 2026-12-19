@@ -7,5 +7,5 @@ cd "$(dirname "$0")/.."
 (cd bake && node bake.mjs ../.cache/scene.bin)
 [ -x build/native/gibake.exe ] || sh build/native.sh
 ./build/native/gibake.exe .cache/scene.bin docs/sky.bin docs/gi.bin "${RAYS:-48}"
-# midday: same scene, the midday sky and sun (bake/sky.mjs with SUN=...)
-[ -f docs/sky_day.bin ] && ./build/native/gibake.exe .cache/scene.bin docs/sky_day.bin docs/gi_day.bin "${RAYS:-48}"
+# sunset: same scene, the evening sky and sun (bake/sky.mjs with SUN=... EVE=1)
+[ -f docs/sky_eve.bin ] && ./build/native/gibake.exe .cache/scene.bin docs/sky_eve.bin docs/gi_eve.bin "${RAYS:-48}"
