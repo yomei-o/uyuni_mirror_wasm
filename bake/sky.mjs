@@ -228,6 +228,28 @@ if (ATMOS) {
       const gl = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
       c = g.map(v => v * lum / gl * (1 + 0.7 * cl * (1 - t * 0.6)) * (0.4 + 0.6 * (1 - t)) * (0.85 + 0.35 * toward))
     }
+    // Golden hour (TOD=gold, sun ~7 deg): still a blue sky, the horizon warm toward the sun.
+    if (process.env.TOD === 'gold') {
+      const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+      const toward = Math.max(0, (x * SUN.x + z * SUN.z) / Math.max(1e-6, Math.hypot(x, z) * Math.hypot(SUN.x, SUN.z)))
+      const t = Math.pow(Math.max(y, 0), 0.36), tr = Math.min(1, Math.pow(Math.max(y, 0), 0.3) * 1.2)
+      const hor = [0.78 + 0.22 * toward, 0.8 - 0.02 * toward, 0.92 - 0.42 * toward]
+      const g = [hor[0] + (0.03 - hor[0]) * tr, hor[1] + (0.2 - hor[1]) * t, hor[2] + (0.85 - hor[2]) * t]
+      const gl = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
+      c = g.map(v => v * lum / gl * (0.55 + 0.45 * (1 - t)) * (0.85 + 0.3 * toward))
+    }
+    // Blue hour (TOD=blue, sun ~4 deg below): a band of orange low toward where the sun went
+    // down, deep blue overhead (the renderer adds the first stars).
+    if (process.env.TOD === 'blue') {
+      const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+      const toward = Math.max(0, (x * SUN.x + z * SUN.z) / Math.max(1e-6, Math.hypot(x, z) * Math.hypot(SUN.x, SUN.z)))
+      const yy = Math.max(y, 0)
+      const band = Math.exp(-yy / (0.05 + 0.06 * toward)) * Math.pow(toward, 1.5)
+      let g = [0.05 + 0.4 * (1 - Math.pow(yy, 0.4)), 0.12 + 0.35 * (1 - Math.pow(yy, 0.4)), 0.5 + 0.3 * (1 - Math.pow(yy, 0.5))]
+      g = g.map((v, k) => v + ([1.0, 0.45, 0.16][k] - v) * band)
+      const gl = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
+      c = g.map(v => v * lum / gl * (0.5 + 1.2 * band))
+    }
     const below = sstep(0.0, -0.04, y)
     return c.map((v, k) => v + ([0.05, 0.075, 0.095][k] - v) * below)
   }
@@ -265,8 +287,10 @@ const t0 = transmit(SUNSET), t1 = transmit(TARGET)
 // The evening colour is graded, not physical: carry over the brightness ratio only and give
 // a high sun a near-white colour.
 const Y = t => 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]
-const col = DAY ? [1.0, 0.96, 0.9] : [1.0, 0.74, 0.5]
-const sunRad = col.map(c => 7.5 * 0.777 * c / Y(col) * (DAY ? Y(t1) / Y(t0) : 1))
+const TOD = process.env.TOD
+const col = DAY ? [1.0, 0.96, 0.9] : TOD === 'gold' ? [1.0, 0.84, 0.62] : [1.0, 0.74, 0.5]
+// blue hour: the sun is down, only the sky lights the flat
+const sunRad = col.map(c => 7.5 * 0.777 * c / Y(col) * (DAY || TOD === 'gold' ? Y(t1) / Y(t0) : 1) * (TOD === 'blue' ? 0.002 : 1))
 const trailer = new DataView(new ArrayBuffer(28))
 ;[83, 85, 78, 48].forEach((c, i) => trailer.setUint8(i, c))   // 'SUN0'
 ;[TARGET.x, TARGET.y, TARGET.z, ...sunRad].forEach((v, i) => trailer.setFloat32(4 + i * 4, v, true))

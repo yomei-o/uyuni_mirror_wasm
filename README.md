@@ -6,7 +6,7 @@ to WebAssembly) and copied to a Canvas 2D — no WebGL, no WebGPU.
 
 Live: https://yomei-o.github.io/uyuni_mirror_wasm/
 
-操作: クリックで開始、`WASD` で歩く、マウスで見回す、`Shift` で速く、`R` で最初の位置、`P` で計測表示、`F` で全画面、`T` で昼／夕方、`G` で画質優先／速度優先。
+操作: クリックで開始、`WASD` で歩く、マウスで見回す、`Shift` で速く、`R` で最初の位置、`P` で計測表示、`F` で全画面、`T` で空の時間（青空・ゴールデンアワー・夕焼け・ブルーアワー）、`G` で画質優先／速度優先。
 
 - **画質優先**（既定。`G`、画面下のボタンで切り替え、選んだモードは次回も保持）: 止まっているときは画面の画素どおり（高精細ディスプレイでは最大 2 倍）に描き、歩いたり見回したりしている間だけ速度優先の解像度に下げます。
 - **速度優先**（`G` か `?quality=0`）: 1 フレーム約 30 ms に収まるよう解像度を自動で下げます。
@@ -25,6 +25,9 @@ with these changes for the salt flat:
   horizon). Bake with `CLOUDS=0 SKY_GAIN=0.55 SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`;
   the sunset (`?tod=eve`, T key: gold toward the sun, rose opposite, blue-violet overhead) with
   `CLOUDS=0 EVE=1 SUN=-0.75,0.02,-0.66 node sky.mjs atmos ../docs/sky_eve.bin`.
+  Golden hour (`?tod=gold`): `CLOUDS=0 TOD=gold SUN=0.62,0.12,-0.78 node sky.mjs atmos ../docs/sky_gold.bin`;
+  blue hour with the first stars (`?tod=blue`): `CLOUDS=0 TOD=blue SUN=-0.75,-0.07,-0.66 node sky.mjs atmos ../docs/sky_blue.bin`.
+  T (or the button) steps 青空 → ゴールデンアワー → 夕焼け → ブルーアワー.
 - **Clouds** (`bakeClouds` in `src/render.cpp`): volumetric cumulus ray-marched at load (about
   1–5 s on 8 threads) into a 2560² stereographic dome over that gradient: flat bases, domed
   tops eroded by 3D noise, light marched toward the sun (lit tops, grey-blue bases, silver

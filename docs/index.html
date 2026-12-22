@@ -61,7 +61,7 @@
   <h2>操作</h2>
   <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 歩く（水の張った塩の上を自由に）　<kbd>Shift</kbd> 速く</p>
   <p>マウス（クリックで固定）または <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> で見回す</p>
-  <p><kbd>R</kbd> 最初の位置へ　<kbd>P</kbd> 計測表示　<kbd>H</kbd> この表示　<kbd>F</kbd> 全画面　<kbd>T</kbd> 昼／夕方　<kbd>G</kbd> 画質優先／速度優先</p>
+  <p><kbd>R</kbd> 最初の位置へ　<kbd>P</kbd> 計測表示　<kbd>H</kbd> この表示　<kbd>F</kbd> 全画面　<kbd>T</kbd> 空の時間（青空→ゴールデンアワー→夕焼け→ブルーアワー）　<kbd>G</kbd> 画質優先／速度優先</p>
   <p>スマホ: ドラッグで見回す、2本目の指を置くと前へ歩く</p>
   <p class="note">クリックで開始</p>
 </div>
@@ -69,7 +69,7 @@
 <div id="credit">描画エンジン <a href="https://github.com/yomei-o/tokyo_platform_wasm">tokyo_platform_wasm</a> ·
   空の明るさ Poly Haven (CC0)・雲は手続き生成 · 車 <a href="https://sketchfab.com/3d-models/toyota-land-cruiser-91b5815c64eb43b0a88f6fdb9df774e4">Toyota Land Cruiser</a> by Renafox (CC BY-NC 4.0) · <a href="https://github.com/yomei-o/uyuni_mirror_wasm">ソース</a></div>
 </div>
-<div id="bar2"><button id="full">全画面 (F)</button><button id="tod">夕方にする (T)</button><button id="quality">速度優先にする (G)</button><span>画質優先は止まっているとき画面の画素どおりに描き（歩く間は軽い解像度）、速度優先は解像度を自動で下げて滑らかに</span></div>
+<div id="bar2"><button id="full">全画面 (F)</button><button id="tod">時間を変える (T)</button><button id="quality">速度優先にする (G)</button><span>画質優先は止まっているとき画面の画素どおりに描き（歩く間は軽い解像度）、速度優先は解像度を自動で下げて滑らかに</span></div>
 <div id="engine">描画方式を確認中</div>
 <script>
 // Threads need cross-origin isolation. GitHub Pages cannot send the headers,

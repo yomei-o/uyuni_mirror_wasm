@@ -36,9 +36,10 @@ int main(int argc,char** argv) {
   };
   kc::Scene scene;
   kc::setThreads(getenv("KC_THREADS")?atoi(getenv("KC_THREADS")):1);
-  auto sk=readFile(docs+(getenv("KC_EVE")?"/sky_eve.bin":"/sky.bin"));
+  std::string tod=getenv("KC_TOD")?std::string("_")+getenv("KC_TOD"):getenv("KC_EVE")?"_eve":"";
+  auto sk=readFile(docs+"/sky"+tod+".bin");
   if(!kc::loadSky(sk.data(),sk.size(),scene.sky)){fprintf(stderr,"sky.bin?\n");return 1;}
-  auto gi=readFile(docs+(getenv("KC_EVE")?"/gi_eve.bin":"/gi.bin"));
+  auto gi=readFile(docs+"/gi"+tod+".bin");
   if(getenv("KC_NOGI")||!kc::loadProbes(gi.data(),gi.size(),scene.probes))printf("no GI probes: sky ambient only\n");
   if(getenv("KC_GIS"))scene.light.giStrength=(float)atof(getenv("KC_GIS"));
   std::vector<uint8_t> data=readFile(argv[1]);

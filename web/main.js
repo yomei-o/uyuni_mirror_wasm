@@ -58,9 +58,10 @@ class WasmSink {
 
 async function boot() {
   progress(1, 'WASM と光のデータを読み込み中')
-  // Time of day: ?tod=eve loads the sunset sky and its GI (the sun comes with the sky).
-  const eve = params.get('tod') === 'eve'
-  const [M, sky, gi] = await Promise.all([createKC(), fetchBytes(eve ? 'sky_eve.bin' : 'sky.bin'), fetchBytes(eve ? 'gi_eve.bin' : 'gi.bin')])
+  // Time of day: ?tod=gold|eve|blue loads that sky and its GI (the sun comes with the sky).
+  const tod = TOD_NAMES[params.get('tod')] ? params.get('tod') : 'day'
+  const sfx = tod === 'day' ? '' : '_' + tod
+  const [M, sky, gi] = await Promise.all([createKC(), fetchBytes('sky' + sfx + '.bin'), fetchBytes('gi' + sfx + '.bin')])
   M_ = M
   M._kc_threads(KC_THREADS)
   progress(3, '雲を生成中（立体の雲を光線で追跡して空に焼き込んでいます）')
@@ -95,6 +96,10 @@ async function boot() {
   progress(100, '')
   run(M, animate, movers, anim)
 }
+
+// The looks of the sky, in the order T steps through them.
+const TOD_NAMES = { day: '昼の青空', gold: 'ゴールデンアワー', eve: '夕焼け', blue: 'ブルーアワー' }
+const TOD_ORDER = ['day', 'gold', 'eve', 'blue']
 
 const KEYS = { KeyW: 0, KeyA: 1, KeyS: 2, KeyD: 3, ShiftLeft: 4, ShiftRight: 4, ArrowLeft: 5, ArrowRight: 6, ArrowUp: 7, ArrowDown: 8 }
 
@@ -165,11 +170,12 @@ function run(M, animate, movers, anim) {
   addEventListener('blur', () => { for (const k of Object.values(KEYS)) M._kc_key(k, 0) })
   $('full').addEventListener('click', e => { e.stopPropagation(); toggleFull() })
   // The light is baked into the vertices at load, so switching reloads with the other sky.
-  const eve = params.get('tod') === 'eve'
-  $('tod').textContent = eve ? '昼にする (T)' : '夕方にする (T)'
+  const tod = TOD_NAMES[params.get('tod')] ? params.get('tod') : 'day'
+  const next = TOD_ORDER[(TOD_ORDER.indexOf(tod) + 1) % TOD_ORDER.length]
+  $('tod').textContent = `${TOD_NAMES[tod]} → ${TOD_NAMES[next]} (T)`
   function switchTimeOfDay() {
     const q = new URLSearchParams(location.search)
-    if (eve) q.delete('tod'); else q.set('tod', 'eve')
+    if (next === 'day') q.delete('tod'); else q.set('tod', next)
     const s = q.toString()
     location.search = s ? '?' + s : ''
   }

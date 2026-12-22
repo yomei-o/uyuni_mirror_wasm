@@ -115,7 +115,7 @@ Vec3 seaColor(const Scene& s,float wx,float wz,Vec3 cam,float t,float px,float p
   if(nf>0){
     // a breath of wind: patches of fine ripples (cat's paws) on otherwise glassy water
     float paw=smoothstep(.5f,.8f,noise2(wx*.06f+t*.02f,wz*.06f));
-    float amp=.006f+.03f*paw*(1-smoothstep(4,40,dist));
+    float amp=.006f+.014f*paw*(1-smoothstep(4,40,dist));
     float px=wx*2.1f+t*.25f,pz=wz*2.1f+t*.18f;
     float n1=noise2(px,pz),n2=noise2(px+.37f,pz),n3=noise2(px,pz+.37f);
     float qx=wx*7.3f-t*.6f,qz=wz*7.3f+t*.4f;
@@ -972,6 +972,8 @@ void bakeClouds(Sky& sky,int size){
   int dn=size>0?size:(getenv("KC_DOME")?atoi(getenv("KC_DOME")):2560);
   const Vec3 S=sky.sunDir,E=sky.sunRadiance;
   const bool eve=S.y<.25f;
+  const float warm=1-smoothstep(.02f,.3f,S.y);   // 1 at sunset, ~.6 at golden hour, 0 at midday
+  const bool night=S.y<-.02f;
   CloudField cf;cf.build(eve);
   sky.dn=0;   // sky.at() reads the equirect gradient while baking
   // ambient light on the clouds: the sky above (zenith lobe) and the mirror below (the same
@@ -984,7 +986,7 @@ void bakeClouds(Sky& sky,int size){
   // the clouds' own shade is greyer than the sky that lights it (multiple scattering)
   {float l=(ambTop.x*.2126f+ambTop.y*.7152f+ambTop.z*.0722f);ambTop=mixv(Vec3(l,l,l),ambTop,eve?.75f:.55f);}
   // the low evening sun reaches the clouds through a long path of air: deep gold
-  Vec3 Ec=eve?Vec3(E.x*1.5f,E.y*.72f,E.z*.38f):E*1.5f;
+  Vec3 Ec=Vec3(E.x*1.5f,E.y*(1.5f-.78f*warm),E.z*(1.5f-1.12f*warm));
   const float R=6371e3f;
   const float g1=.65f,g2=-.25f;
   auto hg=[](float g,float mu){return (1-g*g)/(12.566f*std::pow(1+g*g-2*g*mu,1.5f));};
@@ -1059,7 +1061,7 @@ void bakeClouds(Sky& sky,int size){
       float Tl=std::exp(-od)*.7f+std::exp(-od*.18f)*.3f;   // multiple scattering keeps the inside lit
       float hfrac=f;
       Vec3 amb=mixv(ambBot,ambTop,std::pow(hfrac,.6f))*(1-.35f*smoothstep(0,.5f,inside))*(.7f+.6f*e);   // lobes
-      Vec3 Ls=Ec*(Tl*phase*(eve?4.5f:5.f))+amb*1.1f;
+      Vec3 Ls=Ec*(Tl*phase*(5.f-.5f*warm))+amb*1.1f;
       float ext=cf.sigma*den;
       float dT=std::exp(-ext*dt);
       col=col+Ls*(T*(1-dT));
@@ -1069,7 +1071,20 @@ void bakeClouds(Sky& sky,int size){
     Vec3 hor=sky.at({d.x,std::max(d.y,.02f),d.z});
     col=mixv(col,hor*(1-T),haze);
     if(Tout)*Tout=T;
-    return bg*T+col;
+    Vec3 out=bg*T+col;
+    if(night&&d.y>0){
+      // the first stars: a few thousand points, fading into the glow low down and behind clouds
+      uint32_t h=ihash(seed,91,17);
+      float r=(h&0xffffff)*(1/16777216.f);
+      float dens=1.1e-3f*(2560.f*2560.f)/(dn*(float)dn);
+      if(r<dens){
+        float mag=std::pow((float)((h>>24)&255)/255.f,6.f);
+        float vis=smoothstep(.06f,.5f,d.y)*smoothstep(.0f,-.08f,S.y);
+        float b=(.08f+2.5f*mag)*vis*T;
+        out=out+Vec3(b*(.85f+.3f*mag),b,b*(1.1f-.2f*mag));
+      }
+    }
+    return out;
   };
   std::vector<uint32_t> dome((size_t)dn*dn,0);
   int rowsPer=8,nb=(dn+rowsPer-1)/rowsPer;
@@ -1614,7 +1629,7 @@ void post(const Scene& s,Frame& f,const Post& P,float dt,float time) {
       sl+=std::log(std::max(std::min(l,12.f),1e-4f))*w;sw+=w;
     }
     // a low sun: expose for the glow, keep the dusk around it (a darker, richer frame)
-    float bias=P.bias+(s.sky.hasSun&&s.sky.sunDir.y<.25f?-.4f:0.f);
+    float bias=P.bias+(s.sky.hasSun&&s.sky.sunDir.y<.25f?-.4f:0.f)+(s.sky.hasSun&&s.sky.sunDir.y<0?-.5f:0.f);
     float target=std::clamp((float)(std::log(.18)-sl/sw)+bias,std::log(.04f),std::log(4.f));
     if(!f.evValid){f.ev=target;f.evValid=true;}
     else f.ev+=(target-f.ev)*(1-std::exp(-dt*1.6f));
