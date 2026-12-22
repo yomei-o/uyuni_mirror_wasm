@@ -22,7 +22,7 @@ with these changes for the salt flat:
   mostly mirror at low angles, the salt showing through when looking down.
 - **Sky** (`bake/sky.mjs`): the clear gradient only — the atmosphere's brightness with a
   high-altitude blue for its hue (deep overhead, pale and a little warmer toward the sun at the
-  horizon). Bake with `CLOUDS=0 SKY_GAIN=0.7 SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`;
+  horizon). Bake with `CLOUDS=0 SKY_GAIN=0.55 SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`;
   the sunset (`?tod=eve`, T key: gold toward the sun, rose opposite, blue-violet overhead) with
   `CLOUDS=0 EVE=1 SUN=-0.75,0.02,-0.66 node sky.mjs atmos ../docs/sky_eve.bin`.
 - **Clouds** (`bakeClouds` in `src/render.cpp`): volumetric cumulus ray-marched at load (about

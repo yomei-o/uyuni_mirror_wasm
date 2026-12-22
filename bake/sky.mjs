@@ -204,7 +204,7 @@ if (ATMOS) {
       // warmer, whiter horizon toward the sun; a cooler, deeper one opposite
       const toward = (x * SUN.x + z * SUN.z) / Math.max(1e-6, Math.hypot(x, z) * Math.hypot(SUN.x, SUN.z))
       const hw = 0.5 + 0.5 * toward
-      let g = [0.56 + 0.12 * hw + (0.012 - 0.56 - 0.12 * hw) * t, 0.77 + 0.06 * hw + (0.17 - 0.77 - 0.06 * hw) * t, 1.0 + (0.88 - 1.0) * t]
+      let g = [0.56 + 0.12 * hw + (0.01 - 0.56 - 0.12 * hw) * t, 0.77 + 0.06 * hw + (0.13 - 0.77 - 0.06 * hw) * t, 1.0 + (0.8 - 1.0) * t]
       const cl = Math.min(1, Math.max(0, cloud - 1) * 2.5)
       g = g.map(v => v + (1 - v) * cl)
       const gl = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]

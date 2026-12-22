@@ -915,19 +915,21 @@ inline float vn3(float x,float y,float z){
 struct CloudField{
   // Cumulus over flat bases: at height fraction f of the local cloud depth a point is inside
   // where the coverage excess t beats a dome profile (wide low down, rounded on top).
-  float base=1700,depth=2200,cov=.55f;
+  float base=1700,depth=2900,cov=.53f;
   float sigma=.03f;         // extinction inside (1/m)
   int N=2048;float span=160000;   // map texels and metres (centred on the walker)
   std::vector<float> map;   // (t, depth) per texel
   void at(float x,float z,float& t,float& H) const {
+    // tiled beyond the map (160 km), so the cloud deck runs on to the horizon
     float fx=(x/span+.5f)*N-.5f,fz=(z/span+.5f)*N-.5f;
-    if(fx<0||fz<0||fx>=N-1||fz>=N-1){t=0;H=1;return;}
-    int x0=(int)fx,z0=(int)fz;float ax=fx-x0,az=fz-z0;
-    const float* p=&map[((size_t)z0*N+x0)*2];
-    const float* q=p+N*2;
+    float flx=std::floor(fx),flz=std::floor(fz);
+    float ax=fx-flx,az=fz-flz;
+    int x0=((int)flx%N+N)%N,z0=((int)flz%N+N)%N,x1=(x0+1)%N,z1=(z0+1)%N;
+    const float *p00=&map[((size_t)z0*N+x0)*2],*p10=&map[((size_t)z0*N+x1)*2];
+    const float *p01=&map[((size_t)z1*N+x0)*2],*p11=&map[((size_t)z1*N+x1)*2];
     float w00=(1-ax)*(1-az),w10=ax*(1-az),w01=(1-ax)*az,w11=ax*az;
-    t=p[0]*w00+p[2]*w10+q[0]*w01+q[2]*w11;
-    H=p[1]*w00+p[3]*w10+q[1]*w01+q[3]*w11;
+    t=p00[0]*w00+p10[0]*w10+p01[0]*w01+p11[0]*w11;
+    H=p00[1]*w00+p10[1]*w10+p01[1]*w01+p11[1]*w11;
   }
   static float profile(float f){return .04f+.96f*f*std::sqrt(f);}
   float maxDepth() const {return depth*1.5f;}
@@ -1021,7 +1023,7 @@ void bakeClouds(Sky& sky,int size){
     float dt_=d.y*d.y-4*a*Ht,tOut;
     if(dt_>0)tOut=(a>1e-12f)?(d.y-std::sqrt(dt_))/(2*a):Ht/std::max(d.y,1e-5f);
     else tOut=(d.y+std::sqrt(db))/(2*a);
-    tOut=std::min(tOut,150000.f);
+    tOut=std::min(tOut,220000.f);
     if(tIn>=tOut)return bg;
     float span=tOut-tIn;
     int n=std::clamp((int)(span/30),32,360);
@@ -1056,7 +1058,7 @@ void bakeClouds(Sky& sky,int size){
       od*=cf.sigma;
       float Tl=std::exp(-od)*.7f+std::exp(-od*.18f)*.3f;   // multiple scattering keeps the inside lit
       float hfrac=f;
-      Vec3 amb=mixv(ambBot,ambTop,std::pow(hfrac,.6f))*(1-.35f*smoothstep(0,.5f,inside));
+      Vec3 amb=mixv(ambBot,ambTop,std::pow(hfrac,.6f))*(1-.35f*smoothstep(0,.5f,inside))*(.7f+.6f*e);   // lobes
       Vec3 Ls=Ec*(Tl*phase*(eve?4.5f:5.f))+amb*1.1f;
       float ext=cf.sigma*den;
       float dT=std::exp(-ext*dt);
