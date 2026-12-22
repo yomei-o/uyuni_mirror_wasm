@@ -132,8 +132,10 @@ function run(M, animate, movers, anim) {
   $('quality').addEventListener('click', e => { e.stopPropagation(); setQuality(!quality) })
   // In resolution mode, walking or looking around drops to the speed
   // resolution for smoothness; standing still goes back to every pixel.
+  // Only walking / looking keys count (Shift alone, e.g. for a screenshot, does not).
+  const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
   const held = new Set()
-  addEventListener('keydown', e => { if (e.code in KEYS) held.add(e.code) })
+  addEventListener('keydown', e => { if (MOVE.has(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey) held.add(e.code) })
   addEventListener('keyup', e => held.delete(e.code))
   addEventListener('blur', () => held.clear())
   addEventListener('mousemove', () => { if (document.pointerLockElement === view) lastInput = performance.now() })
