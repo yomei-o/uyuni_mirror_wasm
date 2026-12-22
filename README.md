@@ -6,6 +6,11 @@ to WebAssembly) and copied to a Canvas 2D — no WebGL, no WebGPU.
 
 Live: https://yomei-o.github.io/uyuni_mirror_wasm/
 
+操作: クリックで開始、`WASD` で歩く、マウスで見回す、`Shift` で速く、`R` で最初の位置、`P` で計測表示、`F` で全画面、`T` で昼／夕方、`G` で画質優先／速度優先。
+
+- **画質優先**（既定。`G`、画面下のボタンで切り替え、選んだモードは次回も保持）: 止まっているときは画面の画素どおり（高精細ディスプレイでは最大 2 倍）に描き、歩いたり見回したりしている間だけ速度優先の解像度に下げます。
+- **速度優先**（`G` か `?quality=0`）: 1 フレーム約 30 ms に収まるよう解像度を自動で下げます。
+
 The engine is the one from [kamakura_crossing_wasm](https://github.com/yomei-o/kamakura_crossing_wasm),
 with these changes for the salt flat:
 
