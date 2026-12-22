@@ -251,12 +251,26 @@ bool loadSky(const uint8_t* data,size_t size,Sky& sky) {
     for(int k=0;k<3;k++)sky.rgb[i*3+k]=(q[k]+.5f)*sc;
   }
   sky.buildCube();
+  bakeClouds(sky);
   return true;
 }
 
 Vec3 Sky::at(Vec3 ray) const {
   if(!w)return {.5f,.5f,.5f};
   float l=std::sqrt(dot(ray,ray));
+  if(dn&&ray.y>=0){
+    float k=1/(l+ray.y),h=dn*.5f;
+    float fx=(ray.x*k+1)*h-.5f,fy=(ray.z*k+1)*h-.5f;
+    int x0=std::clamp((int)fx,0,dn-2),y0=std::clamp((int)fy,0,dn-2);
+    float ax=std::clamp(fx-x0,0.f,1.f),ay=std::clamp(fy-y0,0.f,1.f);
+    const uint32_t* p=&dome[(size_t)y0*dn+x0];
+    static const struct E{float t[256];E(){for(int i=0;i<256;i++)t[i]=std::ldexp(1.f,i-136);}} ex;
+    auto dec=[](uint32_t q,float w)->Vec3{
+      float sc=ex.t[q>>24]*w;
+      return {(q&255)*sc,((q>>8)&255)*sc,((q>>16)&255)*sc};
+    };
+    return dec(p[0],(1-ax)*(1-ay))+dec(p[1],ax*(1-ay))+dec(p[dn],(1-ax)*ay)+dec(p[dn+1],ax*ay);
+  }
   float elev=std::asin(std::clamp(ray.y/l,-1.f,1.f));
   float u=std::atan2(ray.z,ray.x)*.15915494f+.5f;
   float v=.5f-elev*.31830989f;

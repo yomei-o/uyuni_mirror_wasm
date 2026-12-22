@@ -34,6 +34,7 @@ int main(int argc,char** argv) {
     printf("%6.2fs %s\n",s,what);fflush(stdout);
   };
   kc::Scene scene;
+  kc::setThreads(getenv("KC_THREADS")?atoi(getenv("KC_THREADS")):1);
   auto sk=readFile(docs+(getenv("KC_EVE")?"/sky_eve.bin":"/sky.bin"));
   if(!kc::loadSky(sk.data(),sk.size(),scene.sky)){fprintf(stderr,"sky.bin?\n");return 1;}
   auto gi=readFile(docs+(getenv("KC_EVE")?"/gi_eve.bin":"/gi.bin"));

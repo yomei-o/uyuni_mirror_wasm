@@ -145,7 +145,9 @@ Vec3 seaColor(const Scene& s,float wx,float wz,Vec3 cam,float t,float px,float p
   // a dark-ish water film), weaker straight down.
   float mirror=.35f+.65f*smoothstep(.0f,.9f,1-NdV)+F;
   mirror=std::min(mirror,1.f);
-  Vec3 water=mixv(lit*.85f,refl,mirror);
+  // the film of water over the salt gives back a little less than the sky (photos: the
+  // reflection a shade darker and softer than the sky above it)
+  Vec3 water=mixv(lit*.85f,refl*.86f,mirror);
   Vec3 H=normalize(V+L.sunDir);
   float NdH=std::max(dot(N,H),0.f),NdL=std::max(dot(N,L.sunDir),0.f);
   const float a2=.0004f;
@@ -598,11 +600,12 @@ void skyAndAir(const View& V,Frame& f,int y0,int y1){
       Vec3 Dd=V.right*(nx/V.fx)+V.up*(ny/V.fy)-V.back;
       float q=f.depth[i];
       if(q<=0){
-        Vec3 c=A.sky*w00+B.sky*w10+C.sky*w01+D.sky*w11;
+        // per pixel: the clouds in the dome are sharper than the 4-pixel grid
         Vec3 v=normalize(Dd);
+        Vec3 c=s.sky.dn?s.sky.at(v):A.sky*w00+B.sky*w10+C.sky*w01+D.sky*w11;
         Vec3 dv=v-L.sunDir;
         float d=length(dv);
-        if(d<sunR)c=c+Vec3(1,.78f,.5f)*(smoothstep(.0062f,.0048f,d)*900);
+        if(d<sunR)c=c+Vec3(1,.78f,.5f)*(smoothstep(.0062f,.0048f,d)*900*s.sky.sunVis);
         o[0]=c.x;o[1]=c.y;o[2]=c.z;
         continue;
       }
@@ -863,6 +866,222 @@ class Pool {
   bool quit=false;
 };
 Pool g_pool;
+}
+
+
+// ---- clouds: a cumulus layer (flat bases, domed tops eroded by 3D noise) and high cirrus,
+// ray-marched once at load over the sky's own gradient into a high-resolution dome.
+namespace {
+inline uint32_t ihash(int x,int y,int z){
+  uint32_t h=(uint32_t)x*374761393u^(uint32_t)y*668265263u^(uint32_t)z*3266489917u;
+  h=(h^(h>>13))*1274126177u;return h^(h>>16);
+}
+inline float hf(int x,int y,int z){return (ihash(x,y,z)&0xffffff)*(1/16777216.f);}
+inline float vn2(float x,float y,int seed){
+  float fx=std::floor(x),fy=std::floor(y);int ix=(int)fx,iy=(int)fy;
+  float tx=x-fx,ty=y-fy;tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);
+  float a=hf(ix,iy,seed),b=hf(ix+1,iy,seed),c=hf(ix,iy+1,seed),d=hf(ix+1,iy+1,seed);
+  return a+(b-a)*tx+(c-a+(a-b+d-c)*tx)*ty;
+}
+inline float vn3(float x,float y,float z){
+  float fx=std::floor(x),fy=std::floor(y),fz=std::floor(z);int ix=(int)fx,iy=(int)fy,iz=(int)fz;
+  float tx=x-fx,ty=y-fy,tz=z-fz;tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);tz=tz*tz*(3-2*tz);
+  auto L=[](float a,float b,float t){return a+(b-a)*t;};
+  return L(L(L(hf(ix,iy,iz),hf(ix+1,iy,iz),tx),L(hf(ix,iy+1,iz),hf(ix+1,iy+1,iz),tx),ty),
+           L(L(hf(ix,iy,iz+1),hf(ix+1,iy,iz+1),tx),L(hf(ix,iy+1,iz+1),hf(ix+1,iy+1,iz+1),tx),ty),tz);
+}
+struct CloudField{
+  // Cumulus over flat bases: at height fraction f of the local cloud depth a point is inside
+  // where the coverage excess t beats a dome profile (wide low down, rounded on top).
+  float base=1700,depth=2200,cov=.55f;
+  float sigma=.03f;         // extinction inside (1/m)
+  int N=2048;float span=160000;   // map texels and metres (centred on the walker)
+  std::vector<float> map;   // (t, depth) per texel
+  void at(float x,float z,float& t,float& H) const {
+    float fx=(x/span+.5f)*N-.5f,fz=(z/span+.5f)*N-.5f;
+    if(fx<0||fz<0||fx>=N-1||fz>=N-1){t=0;H=1;return;}
+    int x0=(int)fx,z0=(int)fz;float ax=fx-x0,az=fz-z0;
+    const float* p=&map[((size_t)z0*N+x0)*2];
+    const float* q=p+N*2;
+    float w00=(1-ax)*(1-az),w10=ax*(1-az),w01=(1-ax)*az,w11=ax*az;
+    t=p[0]*w00+p[2]*w10+q[0]*w01+q[2]*w11;
+    H=p[1]*w00+p[3]*w10+q[1]*w01+q[3]*w11;
+  }
+  static float profile(float f){return .04f+.96f*f*std::sqrt(f);}
+  float maxDepth() const {return depth*1.5f;}
+  void build(bool eve){
+    if(eve){cov=.57f;depth=2600;base=2000;}
+    map.assign((size_t)N*N*2,0);
+    for(int j=0;j<N;j++)for(int i=0;i<N;i++){
+      float x=((i+.5f)/N-.5f)*span,z=((j+.5f)/N-.5f)*span;
+      float wx=x+(vn2(x/7000,z/7000,7)-.5f)*4000,wz=z+(vn2(x/7000+31,z/7000,8)-.5f)*4000;
+      float n=0,a=.5f,f=1/3300.f;
+      for(int o=0;o<5;o++){n+=a*vn2(wx*f,wz*f,11+o);a*=.5f;f*=2.1f;}
+      n/=.97f;
+      float broad=vn2(x/16000,z/16000,3)*.6f+vn2(x/50000,z/50000,4)*.4f;
+      float c=n+(broad-.5f)*.6f;
+      // a clearer sky straight overhead, the cumulus banked up toward the horizon (as in the
+      // photos: deep blue above, clouds over the far shore)
+      float r=std::sqrt(x*x+z*z);
+      c-=.16f*(1-smoothstep(2500,12000,r));
+      float t=std::max(0.f,(c-cov)/(1-cov));
+      float* m=&map[((size_t)j*N+i)*2];
+      m[0]=std::min(1.f,t*1.3f);
+      m[1]=depth*(.45f+1.05f*vn2(x/9000,z/9000,5));
+    }
+  }
+  // density without the fine erosion (light march) and with it (view march)
+  float coarse(float x,float rel,float z) const {
+    if(rel<0)return 0;
+    float t,H;at(x,z,t,H);
+    if(t<=0)return 0;
+    float f=rel/H;
+    if(f>1)return 0;
+    return smoothstep(0,.12f,t-profile(f));
+  }
+};
+}
+
+void bakeClouds(Sky& sky,int size){
+  if(!sky.w||!sky.hasSun||getenv("KC_NOCLOUDS"))return;
+  auto t0=std::chrono::steady_clock::now();
+  int dn=size>0?size:(getenv("KC_DOME")?atoi(getenv("KC_DOME")):2560);
+  const Vec3 S=sky.sunDir,E=sky.sunRadiance;
+  const bool eve=S.y<.25f;
+  CloudField cf;cf.build(eve);
+  sky.dn=0;   // sky.at() reads the equirect gradient while baking
+  // ambient light on the clouds: the sky above (zenith lobe) and the mirror below (the same
+  // sky, a little darker); the horizon colour for the haze of far clouds
+  Vec3 ambTop=sky.ambient({0,1,0})*1.0f,ambSide=sky.ambient(normalize(Vec3(-S.x,.2f,-S.z)));
+  // the bases see the mirror (sky) and the white salt: a grey-blue, less saturated than the sky
+  Vec3 ambBot=(ambTop*.5f+ambSide*.5f);
+  {float l=(ambBot.x*.2126f+ambBot.y*.7152f+ambBot.z*.0722f);ambBot=mixv(Vec3(l,l,l),ambBot,.45f)*(eve?.45f:.8f);}
+  if(eve)ambTop=ambTop*.7f;
+  // the clouds' own shade is greyer than the sky that lights it (multiple scattering)
+  {float l=(ambTop.x*.2126f+ambTop.y*.7152f+ambTop.z*.0722f);ambTop=mixv(Vec3(l,l,l),ambTop,eve?.75f:.55f);}
+  // the low evening sun reaches the clouds through a long path of air: deep gold
+  Vec3 Ec=eve?Vec3(E.x*1.45f,E.y*.8f,E.z*.5f):E*1.5f;
+  const float R=6371e3f;
+  const float g1=.65f,g2=-.25f;
+  auto hg=[](float g,float mu){return (1-g*g)/(12.566f*std::pow(1+g*g-2*g*mu,1.5f));};
+  auto shade=[&](Vec3 d,uint32_t seed,float* Tout=nullptr)->Vec3{
+    if(Tout)*Tout=1;
+    Vec3 bg=sky.at(d);
+    float ce2=1-d.y*d.y,a=ce2/(2*R);       // altitude(t) = d.y t - a t^2 (earth curvature)
+    float mu=dot(d,S);
+    float phase=hg(g1,mu)*.8f+hg(g2,mu)*.2f;
+    Vec3 col{0,0,0};float T=1;
+    // cirrus first (behind the cumulus): streaks at 9 km
+    {
+      float H=9000,disc=d.y*d.y-4*a*H;
+      if(disc>0){
+        float t=(d.y-std::sqrt(disc))/(2*a+1e-12f);
+        if(a<1e-12f)t=H/std::max(d.y,1e-4f);
+        if(t<400000){
+          float x=d.x*t,z=d.z*t;
+          float u=(x*.8f+z*.6f),v=(-x*.6f+z*.8f);
+          float n=0,amp=.5f,fu=1/26000.f,fv=1/4200.f;
+          for(int o=0;o<4;o++){n+=amp*vn2(u*fu,v*fv,40+o);amp*=.5f;fu*=2.3f;fv*=2.3f;}
+          float mask=vn2(x/60000,z/60000,51);
+          float al=smoothstep(.5f,.85f,n)*smoothstep(.35f,.75f,mask)*(eve?.5f:.4f);
+          float haze=1-std::exp(-t/220000);
+          al*=1-haze*.8f;
+          Vec3 cc=E*(.06f+1.6f*hg(.7f,mu))*.5f+ambTop*.9f;
+          bg=mixv(bg,cc,al);
+        }
+      }
+    }
+    // cumulus: march between the base and the highest top
+    float Hb=cf.base,Ht=cf.base+cf.maxDepth();
+    float db=d.y*d.y-4*a*Hb;
+    if(db<=0)return bg;
+    float tIn=(a>1e-12f)?(d.y-std::sqrt(db))/(2*a):Hb/std::max(d.y,1e-5f);
+    float dt_=d.y*d.y-4*a*Ht,tOut;
+    if(dt_>0)tOut=(a>1e-12f)?(d.y-std::sqrt(dt_))/(2*a):Ht/std::max(d.y,1e-5f);
+    else tOut=(d.y+std::sqrt(db))/(2*a);
+    tOut=std::min(tOut,150000.f);
+    if(tIn>=tOut)return bg;
+    float span=tOut-tIn;
+    int n=std::clamp((int)(span/30),32,360);
+    float dt=span/n;
+    float jit=(ihash(seed,7,3)&0xffff)/65536.f;
+    float haze=1-std::exp(-tIn/(eve?55000.f:70000.f));
+    for(int i=0;i<n&&T>.01f;i++){
+      float t=tIn+(i+jit)*dt;
+      float x=d.x*t,z=d.z*t,h=d.y*t-a*t*t;
+      float tc,H;cf.at(x,z,tc,H);
+      if(tc<=0)continue;
+      float hb=Hb+(vn2(x/1500,z/1500,61)-.5f)*120+(vn2(x/350,z/350,62)-.5f)*70;
+      float rel=h-hb;
+      if(rel<0||rel>H)continue;
+      float f=rel/H;
+      if(tc+.2f*(.28f+.25f*f)<CloudField::profile(f))continue;   // beyond any billow
+      // cauliflower: 3D billows eat into the dome, more toward the top and the edges
+      float sc=1/260.f;
+      float e=vn3(x*sc,h*sc,z*sc)*.5f+vn3(x*sc*2.8f,h*sc*2.8f,z*sc*2.8f)*.32f+vn3(x*sc*7.3f,h*sc*7.3f,z*sc*7.3f)*.18f;
+      float te=tc-(e-.38f)*(.28f+.25f*f);
+      float den=smoothstep(0,.1f,te-CloudField::profile(f))*smoothstep(0,90,rel+(e-.5f)*120);
+      if(den<=.001f)continue;
+      float inside=std::clamp(te-CloudField::profile(f),0.f,1.f);
+      // light toward the sun: a few growing steps through the coarse shape
+      float od=0,ls=30;
+      Vec3 q{x,h,z};
+      for(int k=0;k<6;k++){
+        q=q+S*ls;
+        od+=ls*cf.coarse(q.x,q.y-Hb,q.z);
+        ls*=1.9f;
+      }
+      od*=cf.sigma;
+      float Tl=std::exp(-od)*.7f+std::exp(-od*.18f)*.3f;   // multiple scattering keeps the inside lit
+      float hfrac=f;
+      Vec3 amb=mixv(ambBot,ambTop,std::pow(hfrac,.6f))*(1-.35f*smoothstep(0,.5f,inside));
+      Vec3 Ls=Ec*(Tl*phase*(eve?7.f:5.f))+amb*1.1f;
+      float ext=cf.sigma*den;
+      float dT=std::exp(-ext*dt);
+      col=col+Ls*(T*(1-dT));
+      T*=dT;
+    }
+    // far clouds fade into the horizon sky
+    Vec3 hor=sky.at({d.x,std::max(d.y,.02f),d.z});
+    col=mixv(col,hor*(1-T),haze);
+    if(Tout)*Tout=T;
+    return bg*T+col;
+  };
+  std::vector<uint32_t> dome((size_t)dn*dn,0);
+  int rowsPer=8,nb=(dn+rowsPer-1)/rowsPer;
+  g_pool.run(nb,[&](int b){
+    for(int j=b*rowsPer;j<std::min(dn,(b+1)*rowsPer);j++)for(int i=0;i<dn;i++){
+      float px=(i+.5f)/dn*2-1,pz=(j+.5f)/dn*2-1;
+      float r2=px*px+pz*pz;
+      if(r2>1.08f)continue;
+      // inverse stereographic: (x,z)/(1+y) = p
+      float k=2/(1+r2);
+      Vec3 d{px*k,std::max((1-r2)/(1+r2),0.f),pz*k};
+      d=normalize(d);
+      Vec3 c=shade(d,(uint32_t)(j*dn+i));
+      float m=std::max({c.x,c.y,c.z});
+      if(m<1e-30f)continue;
+      int e;std::frexp(m,&e);     // m < 2^e
+      float sc=std::ldexp(1.f,8-e);
+      uint32_t r=std::min(255,(int)(c.x*sc+.5f)),g=std::min(255,(int)(c.y*sc+.5f)),bb=std::min(255,(int)(c.z*sc+.5f));
+      dome[(size_t)j*dn+i]=r|g<<8|bb<<16|(uint32_t)std::clamp(e+128,0,255)<<24;
+    }
+  });
+  // sun visibility: transmittance of the cumulus straight toward it
+  {float T=1;shade(S,1,&T);sky.sunVis=T;}
+  sky.dome.swap(dome);sky.dn=dn;
+  // the equirect upper half follows the dome (ambient cube, GI)
+  for(int y=0;y<sky.h/2;y++){
+    float e=(.5f-(y+.5f)/sky.h)*3.14159265f;
+    for(int x=0;x<sky.w;x++){
+      float az=((x+.5f)/sky.w-.5f)*6.2831853f;
+      Vec3 c=sky.at({std::cos(e)*std::cos(az),std::sin(e),std::cos(e)*std::sin(az)});
+      float* p=&sky.rgb[((size_t)y*sky.w+x)*3];p[0]=c.x;p[1]=c.y;p[2]=c.z;
+    }
+  }
+  sky.buildCube();
+  fprintf(stderr,"clouds %dx%d sun %.2f %.0f ms\n",dn,dn,sky.sunVis,
+    std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count());
 }
 
 void setThreads(int n){ g_pool.setThreads(std::max(1,n)); }
@@ -1427,10 +1646,15 @@ void post(const Scene& s,Frame& f,const Post& P,float dt,float time) {
       {
         // Vivid grade for the salt flat (AgX alone leaves it flat and milky): more saturation,
         // an S-curve for contrast, a touch deeper blacks.
+        // Like a slide film: the S-curve on luminance (hues stay put), colour pushed in the
+        // mid-tones and eased off toward the highlights so lit cloud tops stay white.
         float l=c.x*.2126f+c.y*.7152f+c.z*.0722f;
-        c=Vec3(l+(c.x-l)*P.saturation,l+(c.y-l)*P.saturation,l+(c.z-l)*P.saturation);
         auto sc=[&](float v){v=std::clamp(v,0.f,1.f);float s=v*v*(3-2*v);return v+(s-v)*P.contrast;};
-        c=Vec3(sc(c.x),sc(c.y),sc(c.z));
+        float l2=sc(l);
+        float sat=P.saturation*(1-.5f*smoothstep(.6f,.97f,l2));
+        c=Vec3(l+(c.x-l)*sat,l+(c.y-l)*sat,l+(c.z-l)*sat)*(l2/std::max(l,1e-4f));
+        float m=std::max({c.x,c.y,c.z});
+        if(m>1){float k=(m-1)/m;c=mixv(c,Vec3(l2,l2,l2)*(1/std::max(l2,1e-4f))*std::min(l2*1.02f,1.f),k);}
       }
       float n=hashf(x+tA,y+tA)+hashf(x*1.37f+tB,y*1.37f+tB)-1;
       float l=c.x*.2126f+c.y*.7152f+c.z*.0722f;

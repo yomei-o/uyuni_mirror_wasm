@@ -20,9 +20,17 @@ with these changes for the salt flat:
   little by the wind ripples. Everything standing on the flat is mirrored, not just the sky.
 - **Water shader** (`seaColor`): thin water over white salt with a hexagon ridge pattern;
   mostly mirror at low angles, the salt showing through when looking down.
-- **Sky** (`bake/sky.mjs`): the atmosphere's brightness with a high-altitude blue gradient
-  for its hue (single scattering alone turns the horizon ochre), clouds from the Poly Haven
-  panorama. Bake with `SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`; the sunset (`?tod=eve`, T key) with `EVE=1 SUN=-0.75,0.02,-0.66 node sky.mjs atmos ../docs/sky_eve.bin`.
+- **Sky** (`bake/sky.mjs`): the clear gradient only — the atmosphere's brightness with a
+  high-altitude blue for its hue (deep overhead, pale and a little warmer toward the sun at the
+  horizon). Bake with `CLOUDS=0 SKY_GAIN=0.7 SUN=-0.3,0.45,0.84 node sky.mjs atmos ../docs/sky.bin`;
+  the sunset (`?tod=eve`, T key: gold toward the sun, rose opposite, blue-violet overhead) with
+  `CLOUDS=0 EVE=1 SUN=-0.75,0.02,-0.66 node sky.mjs atmos ../docs/sky_eve.bin`.
+- **Clouds** (`bakeClouds` in `src/render.cpp`): volumetric cumulus ray-marched at load (about
+  1–5 s on 8 threads) into a 2560² stereographic dome over that gradient: flat bases, domed
+  tops eroded by 3D noise, light marched toward the sun (lit tops, grey-blue bases, silver
+  linings against the light, gold at sunset), banked toward the horizon with the earth's
+  curvature and haze, plus high cirrus streaks. The sky is then read per pixel, so the mirror
+  carries the same detail. `KC_NOCLOUDS=1` / `KC_DOME=<n>` for the native tools.
 - **Grade** (`post`): saturation and an S-curve after AgX, so the flat reads vivid like a photo.
 - **Scene** (`scene/salt.js`): the water disc (30 km) and rocky mountains on the horizon
   (polar heightfields with ridged noise): a craggy peak ~9 km out, Tunupa to the north, low

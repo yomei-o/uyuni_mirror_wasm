@@ -178,6 +178,7 @@ int main(int argc,char** argv){
   };
   Scene s;
   s.keepRaw=true;
+  setThreads(getenv("KC_THREADS")?atoi(getenv("KC_THREADS")):1);
   auto sk=readFile(argv[2]);
   if(!loadSky(sk.data(),sk.size(),s.sky)){fprintf(stderr,"sky?\n");return 1;}
   auto data=readFile(argv[1]);

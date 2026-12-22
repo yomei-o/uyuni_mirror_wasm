@@ -119,7 +119,15 @@ struct Sky {
   Vec3 ambient(Vec3 n) const;  // ambient-cube lookup of `cube`
   bool hasSun=false;           // sky.bin carries the sun it was made for ('SUN0' trailer)
   Vec3 sunDir,sunRadiance;
+  // Upper hemisphere at high resolution with the volumetric clouds (bakeClouds): stereographic
+  // dome, texel (x,z)/(1+y) in [-1,1]^2, shared-exponent RGB. Empty = the equirect map only.
+  int dn=0;
+  std::vector<uint32_t> dome;
+  float sunVis=1;              // cloud transmittance toward the sun disc
 };
+// Volumetric cumulus + cirrus over the sky's own gradient (render.cpp), at load. Uses the
+// thread pool (setThreads first). size = dome texels across (0 = KC_DOME or the default).
+void bakeClouds(Sky& sky,int size=0);
 
 // GI: mean incoming radiance per axis lobe on a regular grid (tools/gibake.cpp).
 struct Probes {
