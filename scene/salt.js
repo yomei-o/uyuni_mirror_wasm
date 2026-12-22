@@ -47,18 +47,23 @@ function ridged(x, y, seed) {
   for (let o = 0; o < 6; o++) { a += amp * (1 - Math.abs(vnoise(x * f, y * f, seed + o) * 2 - 1)); amp *= 0.5; f *= 2.1 }
   return a
 }
-function mountain(group, mat, { x, z, rx, rz, h, seed, peak = 0.5, crag = 0.5 }) {
-  const NR = 40, NS = 160, pos = [], idx = []
+function mountain(group, mat, { x, z, rx, rz, h, seed, peak = 0.5, crag = 0.5, NR = 40, NS = 160, freq = 3 }) {
+  const pos = [], idx = [], col = []
   for (let i = 0; i <= NR; i++) {
     const r = i / NR
     for (let j = 0; j < NS; j++) {
       const a = j / NS * Math.PI * 2
       const ca = Math.cos(a), sa = Math.sin(a)
-      const n = ridged(ca * r * 3 + 5, sa * r * 3 + 5, seed)
-      // profile: concave volcanic flanks steepening to a summit, broken up by the ridges
-      const prof = Math.pow(Math.max(0, 1 - r), 1.6 + peak) * (1 - crag + crag * n * 1.4)
+      const n = ridged(ca * r * freq + 5, sa * r * freq + 5, seed)
+      // gullies running down the flanks: ridged noise along the angle, stronger low down
+      const gully = 1 - Math.abs(vnoise(a * NS / 9, r * 2.5, seed + 50) * 2 - 1)
+      const prof = Math.pow(Math.max(0, 1 - r), 1.6 + peak) * (1 - crag + crag * n * 1.4) * (1 - 0.12 * gully * r)
       const y = i === NR ? -8 : -2 + h * prof
       pos.push(x + ca * r * rx, y, z + sa * r * rz)
+      // volcanic rock: dark brown in the gullies, rust and ochre on the ribs, paler high up
+      const t = vnoise(ca * r * 6 + 9, sa * r * 6 + 9, seed + 70)
+      const k = 0.75 + 0.35 * n - 0.2 * gully
+      col.push((0.9 + 0.25 * t) * k, (0.82 + 0.1 * t) * k, (0.78 - 0.08 * t) * k)
     }
   }
   for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) {
@@ -67,27 +72,28 @@ function mountain(group, mat, { x, z, rx, rz, h, seed, peak = 0.5, crag = 0.5 })
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
   g.setIndex(idx); g.computeVertexNormals()
   const mesh = new THREE.Mesh(g, mat)
   mesh.userData.distant = true
   group.add(mesh)
 }
 function ranges(group) {
-  const rock = new THREE.MeshStandardMaterial({ color: 0x5b5048, roughness: 1 })
+  const rock = new THREE.MeshStandardMaterial({ color: 0x6a5446, roughness: 1, vertexColors: true })
   rock.name = 'rock'
-  const far = new THREE.MeshStandardMaterial({ color: 0x6d6a6e, roughness: 1 })
+  const far = new THREE.MeshStandardMaterial({ color: 0x7a6e6a, roughness: 1, vertexColors: true })
   far.name = 'farRange'
   // the craggy peak right of the view and its low ridge (photo, right)
-  mountain(group, rock, { x: 3200, z: -8600, rx: 1700, rz: 1100, h: 620, seed: 3, peak: 1.2, crag: 0.6 })
-  mountain(group, rock, { x: 5600, z: -9300, rx: 1500, rz: 900, h: 300, seed: 7, peak: 0.3, crag: 0.5 })
+  mountain(group, rock, { x: 3200, z: -8600, rx: 1700, rz: 1100, h: 620, seed: 3, peak: 1.2, crag: 0.6, NR: 90, NS: 300, freq: 9 })
+  mountain(group, rock, { x: 5600, z: -9300, rx: 1500, rz: 900, h: 300, seed: 7, peak: 0.3, crag: 0.5, NR: 60, NS: 220, freq: 7 })
   // Tunupa, a broad volcano on the north shore
-  mountain(group, far, { x: -2500, z: -32000, rx: 9000, rz: 7000, h: 1550, seed: 11, peak: 0.6, crag: 0.45 })
+  mountain(group, far, { x: -2500, z: -32000, rx: 9000, rz: 7000, h: 1550, seed: 11, peak: 0.6, crag: 0.45, NR: 80, NS: 280, freq: 8 })
   // low far ranges all round (photo, left), with gaps of open horizon
   const ring = [[-60, 26000, 380], [-35, 30000, 520], [10, 40000, 450], [55, 28000, 300], [95, 34000, 600],
                 [140, 30000, 420], [175, 36000, 700], [215, 27000, 380], [250, 38000, 500], [300, 31000, 350]]
   ring.forEach(([deg, R, h], k) => {
     const a = deg * Math.PI / 180
-    mountain(group, far, { x: Math.sin(a) * R, z: -Math.cos(a) * R, rx: R * 0.22, rz: R * 0.08, h, seed: 20 + k, peak: 0.2, crag: 0.5 })
+    mountain(group, far, { x: Math.sin(a) * R, z: -Math.cos(a) * R, rx: R * 0.22, rz: R * 0.08, h, seed: 20 + k, peak: 0.2, crag: 0.5, freq: 6 })
   })
 }
 
