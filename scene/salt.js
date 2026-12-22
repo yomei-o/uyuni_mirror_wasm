@@ -91,10 +91,37 @@ function ranges(group) {
   })
 }
 
+// The far shore: a thin dark line all round where the flat ends (photos: the mirror and the sky
+// meet at a crisp line of land, not in a blur). Tens of metres high, 31-37 km out, so a few
+// arc-minutes tall; the water doubles it.
+function shore(group) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4a4644, roughness: 1 })
+  mat.name = 'shore'
+  const N = 1440, pos = [], idx = []
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2
+    const R = 31000 + 6000 * vnoise(a * 3, 0.5, 91)
+    const h = 8 + 55 * Math.pow(vnoise(a * 40, 0.5, 92), 2) + 30 * vnoise(a * 9, 2.5, 93)
+    const ca = Math.cos(a), sa = Math.sin(a)
+    pos.push(ca * R, -6, sa * R, ca * (R + 400), h, sa * (R + 400), ca * (R + 2500), -6, sa * (R + 2500))
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * 3, b = ((i + 1) % N) * 3
+    idx.push(a, b, a + 1, b, b + 1, a + 1, a + 1, b + 1, a + 2, b + 1, b + 2, a + 2)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx); g.computeVertexNormals()
+  const mesh = new THREE.Mesh(g, mat)
+  mesh.userData.distant = true
+  group.add(mesh)
+}
+
 export function buildSalt() {
   const group = new THREE.Group()
   group.name = 'salt'
   waterDisc(group)
   ranges(group)
+  shore(group)
   return group
 }

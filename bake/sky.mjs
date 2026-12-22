@@ -218,9 +218,10 @@ if (ATMOS) {
       const t = Math.pow(Math.max(y, 0), 0.33)
       const toward = Math.max(0, (x * SUN.x + z * SUN.z) / Math.max(1e-6, Math.hypot(x, z) * Math.hypot(SUN.x, SUN.z)))
       // gold toward the sun, rose away from it, blue-violet overhead
-      const hor = [1.0, 0.66 - 0.06 * toward, 0.72 - 0.42 * toward]
-      const t2 = Math.pow(Math.max(y, 0), 0.42)
-      let g = [hor[0] + (0.13 - hor[0]) * t2, hor[1] + (0.24 - hor[1]) * t2, hor[2] + (0.9 - hor[2]) * t2]
+      // (red and green leave faster with height than blue: no purple mid-sky)
+      const hor = [1.0, 0.6 - 0.02 * toward, 0.62 - 0.42 * toward]
+      const t2 = Math.pow(Math.max(y, 0), 0.42), tr = Math.min(1, Math.pow(Math.max(y, 0), 0.3) * 1.25)
+      let g = [hor[0] + (0.10 - hor[0]) * tr, hor[1] + (0.26 - hor[1]) * Math.min(1, t2 * 1.1), hor[2] + (0.95 - hor[2]) * t2]
       const cl = Math.min(1, Math.max(0, cloud - 1) * 2.5)
       const cc = [1.0, 0.36 + 0.2 * t, 0.12 + 0.4 * t]
       g = g.map((v, k) => v + (cc[k] - v) * cl)

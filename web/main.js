@@ -63,6 +63,8 @@ async function boot() {
   const [M, sky, gi] = await Promise.all([createKC(), fetchBytes(eve ? 'sky_eve.bin' : 'sky.bin'), fetchBytes(eve ? 'gi_eve.bin' : 'gi.bin')])
   M_ = M
   M._kc_threads(KC_THREADS)
+  progress(3, '雲を生成中（立体の雲を光線で追跡して空に焼き込んでいます）')
+  await yieldPage()
   for (const [name, data, fn] of [['sky', sky, '_kc_sky'], ['gi', gi, '_kc_probes']]) {
     const p = M._malloc(data.length); heapU8().set(data, p)
     if (!M[fn](p, data.length)) console.warn('bad', name)

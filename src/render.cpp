@@ -113,9 +113,15 @@ Vec3 seaColor(const Scene& s,float wx,float wz,Vec3 cam,float t,float px,float p
   float sx=0,sz=0;
   float nf=1-smoothstep(8,80,dist);
   if(nf>0){
+    // a breath of wind: patches of fine ripples (cat's paws) on otherwise glassy water
+    float paw=smoothstep(.5f,.8f,noise2(wx*.06f+t*.02f,wz*.06f));
+    float amp=.006f+.03f*paw*(1-smoothstep(4,40,dist));
     float px=wx*2.1f+t*.25f,pz=wz*2.1f+t*.18f;
     float n1=noise2(px,pz),n2=noise2(px+.37f,pz),n3=noise2(px,pz+.37f);
-    sx=(n2-n1)*.012f*nf;sz=(n3-n1)*.012f*nf;
+    float qx=wx*7.3f-t*.6f,qz=wz*7.3f+t*.4f;
+    float m1=noise2(qx,qz),m2=noise2(qx+.37f,qz),m3=noise2(qx,qz+.37f);
+    float near=1-smoothstep(2,14,dist);
+    sx=((n2-n1)+(m2-m1)*.6f*near)*amp*nf;sz=((n3-n1)+(m3-m1)*.6f*near)*amp*nf;
   }
   Vec3 N=normalize({-sx,1,-sz});
   float NdV=std::max(dot(N,V),1e-3f);
@@ -132,19 +138,35 @@ Vec3 seaColor(const Scene& s,float wx,float wz,Vec3 cam,float t,float px,float p
     const float* m=&M.color[((size_t)iy*M.w+ix)*3];
     refl={m[0],m[1],m[2]};
   }
-  // Salt under the water: bright, with darker ridges along a hexagon pattern.
-  float hx=wx*.55f,hz=wz*.55f;
-  float qx=hx*1.1547f,qz=hz+qx*.5f;            // axial coordinates of a hexagonal grid
-  float fx=qx-std::floor(qx),fz=qz-std::floor(qz);
-  float edge=std::min({fx,1-fx,fz,1-fz,std::fabs(fx-fz)});
-  float ridge=1-smoothstep(.0f,.06f,edge);
-  Vec3 salt=Vec3(.86f,.85f,.83f)*(1-.18f*ridge)*(.92f+.08f*noise2(wx*.3f,wz*.3f));
+  // Salt under the water: bright, with ridges along the polygons of the crust (hexagons
+  // ~1.6 m across, warped so they are irregular like the real ones).
+  float ridge=0,dry=0;
+  if(dist<30){
+    float px=wx*.95f+(noise2(wx*.6f,wz*.6f)-.5f)*.9f+(noise2(wx*2.1f,wz*2.1f)-.5f)*.18f;
+    float pz=wz*.95f+(noise2(wx*.6f+7,wz*.6f)-.5f)*.9f+(noise2(wx*2.1f+5,wz*2.1f)-.5f)*.18f;
+    const float RY=1.7320508f;
+    auto md=[](float v,float m){return v-m*std::floor(v/m);};
+    float ax=md(px,1)-.5f,az=md(pz,RY)-RY*.5f;
+    float bx=md(px-.5f,1)-.5f,bz=md(pz-RY*.5f,RY)-RY*.5f;
+    float gx,gz;
+    if(ax*ax+az*az<bx*bx+bz*bz){gx=ax;gz=az;}else{gx=bx;gz=bz;}
+    gx=std::fabs(gx);gz=std::fabs(gz);
+    float hd=std::max(gx*.5f+gz*.8660254f,gx);    // hexagon distance, .5 at the edge
+    float edge=.5f-hd;
+    // ridges of uneven width; fade before they would alias into lines in the distance
+    float rw=.015f+.035f*noise2(wx*.9f,wz*.9f)+dist*.003f;
+    float fade=(1-smoothstep(5,30,dist))*(.35f+.65f*noise2(wx*.25f+11,wz*.25f));
+    ridge=(1-smoothstep(0.f,rw,edge))*fade;
+    // some just break the surface as dry white salt (close by only)
+    dry=ridge*smoothstep(.6f,.85f,noise2(wx*.35f+3,wz*.35f))*(1-smoothstep(3,10,dist));
+  }
+  Vec3 salt=Vec3(.86f,.85f,.83f)*(1-.18f*ridge*(1-dry))*(.92f+.08f*noise2(wx*.3f,wz*.3f))*(1+.15f*dry);
   Vec3 zen=s.sky.ambient({0,1,0});
   Vec3 lit=salt*(L.sunRadiance*(std::max(L.sunDir.y,0.f)/3.14159f)+zen);
   // Thin water: the mirror is stronger than bare Fresnel (the bright salt floor sits right under
   // a dark-ish water film), weaker straight down.
   float mirror=.35f+.65f*smoothstep(.0f,.9f,1-NdV)+F;
-  mirror=std::min(mirror,1.f);
+  mirror=std::min(mirror,1.f)*(1-.7f*dry-.12f*ridge*(1-dry));
   // the film of water over the salt gives back a little less than the sky (photos: the
   // reflection a shade darker and softer than the sky above it)
   Vec3 water=mixv(lit*.85f,refl*.86f,mirror);
@@ -960,7 +982,7 @@ void bakeClouds(Sky& sky,int size){
   // the clouds' own shade is greyer than the sky that lights it (multiple scattering)
   {float l=(ambTop.x*.2126f+ambTop.y*.7152f+ambTop.z*.0722f);ambTop=mixv(Vec3(l,l,l),ambTop,eve?.75f:.55f);}
   // the low evening sun reaches the clouds through a long path of air: deep gold
-  Vec3 Ec=eve?Vec3(E.x*1.45f,E.y*.8f,E.z*.5f):E*1.5f;
+  Vec3 Ec=eve?Vec3(E.x*1.5f,E.y*.72f,E.z*.38f):E*1.5f;
   const float R=6371e3f;
   const float g1=.65f,g2=-.25f;
   auto hg=[](float g,float mu){return (1-g*g)/(12.566f*std::pow(1+g*g-2*g*mu,1.5f));};
@@ -983,10 +1005,10 @@ void bakeClouds(Sky& sky,int size){
           float n=0,amp=.5f,fu=1/26000.f,fv=1/4200.f;
           for(int o=0;o<4;o++){n+=amp*vn2(u*fu,v*fv,40+o);amp*=.5f;fu*=2.3f;fv*=2.3f;}
           float mask=vn2(x/60000,z/60000,51);
-          float al=smoothstep(.5f,.85f,n)*smoothstep(.35f,.75f,mask)*(eve?.5f:.4f);
+          float al=smoothstep(.5f,.85f,n)*smoothstep(.35f,.75f,mask)*(eve?.3f:.4f);
           float haze=1-std::exp(-t/220000);
           al*=1-haze*.8f;
-          Vec3 cc=E*(.06f+1.6f*hg(.7f,mu))*.5f+ambTop*.9f;
+          Vec3 cc=Ec*(.03f+1.2f*hg(.7f,mu))*.5f+ambTop*.75f;
           bg=mixv(bg,cc,al);
         }
       }
@@ -1035,7 +1057,7 @@ void bakeClouds(Sky& sky,int size){
       float Tl=std::exp(-od)*.7f+std::exp(-od*.18f)*.3f;   // multiple scattering keeps the inside lit
       float hfrac=f;
       Vec3 amb=mixv(ambBot,ambTop,std::pow(hfrac,.6f))*(1-.35f*smoothstep(0,.5f,inside));
-      Vec3 Ls=Ec*(Tl*phase*(eve?7.f:5.f))+amb*1.1f;
+      Vec3 Ls=Ec*(Tl*phase*(eve?4.5f:5.f))+amb*1.1f;
       float ext=cf.sigma*den;
       float dT=std::exp(-ext*dt);
       col=col+Ls*(T*(1-dT));
@@ -1573,7 +1595,9 @@ void post(const Scene& s,Frame& f,const Post& P,float dt,float time) {
       float w=std::exp(-(u*u+v*v)*4)*(f.depth[(size_t)fy*W+fx]>0?1.f:.35f);
       sl+=std::log(std::max(std::min(l,12.f),1e-4f))*w;sw+=w;
     }
-    float target=std::clamp((float)(std::log(.18)-sl/sw)+P.bias,std::log(.04f),std::log(4.f));
+    // a low sun: expose for the glow, keep the dusk around it (a darker, richer frame)
+    float bias=P.bias+(s.sky.hasSun&&s.sky.sunDir.y<.25f?-.4f:0.f);
+    float target=std::clamp((float)(std::log(.18)-sl/sw)+bias,std::log(.04f),std::log(4.f));
     if(!f.evValid){f.ev=target;f.evValid=true;}
     else f.ev+=(target-f.ev)*(1-std::exp(-dt*1.6f));
   }
