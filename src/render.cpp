@@ -1429,13 +1429,29 @@ static DrawStats renderView(Scene& s,const Camera& cam0,Frame& f,float time,bool
   V.state.reset(new std::atomic<int>[V.base.size()+1]);
   for(size_t i=0;i<V.base.size();i++)V.state[i].store(0);
   std::sort(V.blended.begin(),V.blended.end(),[](const Item& a,const Item& b){return a.d>b.d;});
-  int nb=g_pool.threads()==1?1:std::min(g_pool.threads()*3,(f.h+TILE-1)/TILE);
-  int rows=((f.h+TILE-1)/TILE+nb-1)/nb*TILE;
-  nb=(f.h+rows-1)/rows;
-  std::vector<DrawStats> bs(nb);
-  std::vector<std::array<long long,4>> bc(nb,{0,0,0,0});
+  // The water only reads the mirror frame below the horizon of the main view (plus the ripple
+  // shift): the mirror pass starts there, on a tile row.
+  int yStart=0;
+  if(mirror){
+    float ry=-V.right.y,uy=-V.up.y,by=-V.back.y;   // the main view's basis
+    if(uy>1e-3f){
+      float top=1e9f;
+      for(int k=0;k<=8;k++){
+        float nx=k/4.f-1;
+        float ny=(by-ry*nx/V.fx)*V.fy/uy;
+        top=std::min(top,(1-ny)*.5f*f.h);
+      }
+      yStart=std::clamp((int)(top-.04f*f.h)/TILE*TILE,0,f.h);
+    }
+  }
+  int hh=f.h-yStart;
+  int nb=g_pool.threads()==1?1:std::max(1,std::min(g_pool.threads()*3,(hh+TILE-1)/TILE));
+  int rows=std::max(TILE,((hh+TILE-1)/TILE+nb-1)/nb*TILE);
+  nb=(hh+rows-1)/rows;
+  std::vector<DrawStats> bs(std::max(nb,1));
+  std::vector<std::array<long long,4>> bc(std::max(nb,1),{0,0,0,0});
   g_pool.run(nb,[&](int b){
-    drawBand(V,f,b*rows,std::min(f.h,(b+1)*rows),bs[b],bc[b].data());
+    drawBand(V,f,yStart+b*rows,std::min(f.h,yStart+(b+1)*rows),bs[b],bc[b].data());
   });
   if(mirror){f.frameNo++;st.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();return st;}
   {auto ta=std::chrono::steady_clock::now();

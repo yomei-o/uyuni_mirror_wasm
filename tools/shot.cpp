@@ -3,6 +3,7 @@
 // docs dir holds sky.bin and (optionally) gi.bin. The eye height follows the slope like the walk.
 // KC_THREADS (default 1), KC_FRAMES (default 24: TAA and auto exposure settle).
 #include "kc.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -57,10 +58,14 @@ int main(int argc,char** argv) {
   if(getenv("KC_SHARPEN"))post.sharpen=(float)atof(getenv("KC_SHARPEN"));
   int frames=getenv("KC_FRAMES")?atoi(getenv("KC_FRAMES")):24;
   kc::DrawStats st;
+  double best=1e9;   // whole frame (mirror pass + main view + post), best of the frames
   for(int k=0;k<frames;k++){
+    auto a=std::chrono::steady_clock::now();
     st=kc::render(scene,cam,f,12.f);
     kc::post(scene,f,post,1/30.f,12.f+k/30.f);
+    best=std::min(best,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count());
   }
+  printf("frame %.1f ms (best of %d)\n",best,frames);
   printf("render %.1f ms: %d clusters (%d occluded), %lld vertices, %d triangles, %d set up, %lld px tested, %lld shaded, ev %.2f\n",
     st.ms,st.clusters,st.occluded,st.vertices,st.triangles,st.setup,st.tested,st.pixels,f.ev);
   if(getenv("KC_AODEBUG"))for(size_t i=0;i<(size_t)W*H;i++){uint32_t g=(uint32_t)(f.ao[i]*255);f.rgba[i]=g|g<<8|g<<16;}
